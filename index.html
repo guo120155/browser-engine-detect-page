@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>浏览器内核检测</title>
+<style>
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+    background:
+      radial-gradient(circle at 15% 0%, #e7efff 0, transparent 45%),
+      radial-gradient(circle at 100% 100%, #e4fbf5 0, transparent 42%),
+      #f5f7fb;
+    color: #101828;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif;
+  }
+
+  .card {
+    --c: #1a73e8;
+    --soft: #e8f0fe;
+    width: 100%;
+    max-width: 560px;
+    padding: 34px 32px 28px;
+    border: 1px solid #e6eaf2;
+    border-radius: 24px;
+    background: #fff;
+    box-shadow: 0 24px 60px -28px rgba(16, 24, 40, 0.28);
+  }
+
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: #667085;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
+  .top::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--c);
+    box-shadow: 0 0 0 4px var(--soft);
+  }
+
+  h1 {
+    margin: 18px 0 10px;
+    color: var(--c);
+    font-size: clamp(38px, 9vw, 52px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    word-break: break-word;
+  }
+
+  .alias {
+    display: inline-block;
+    margin: 0 0 18px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--soft);
+    color: var(--c);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  dl {
+    margin: 0;
+    border-top: 1px solid #eef1f6;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 86px minmax(0, 1fr);
+    gap: 12px;
+    padding: 13px 0;
+    border-bottom: 1px solid #eef1f6;
+  }
+
+  .row:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  dt {
+    color: #98a2b3;
+    font-size: 13px;
+    line-height: 1.65;
+  }
+
+  dd {
+    margin: 0;
+    color: #101828;
+    font-size: 14px;
+    line-height: 1.65;
+    word-break: break-word;
+  }
+
+  .ua dd {
+    color: #475467;
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+
+  .note {
+    margin: 16px 0 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #fff8e6;
+    color: #8a5a00;
+    font-size: 12.5px;
+    line-height: 1.65;
+  }
+
+  .note:empty { display: none; }
+
+  @media (max-width: 480px) {
+    .card { padding: 26px 20px 24px; border-radius: 20px; }
+    .row { grid-template-columns: 72px minmax(0, 1fr); gap: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<main class="card" id="card">
+  <div class="top">浏览器内核检测</div>
+  <h1 id="engine">检测中…</h1>
+  <div class="alias" id="alias">正在识别</div>
+
+  <dl>
+    <div class="row">
+      <dt>系统</dt>
+      <dd id="os">—</dd>
+    </div>
+    <div class="row">
+      <dt>内核版本</dt>
+      <dd id="engineVersion">—</dd>
+    </div>
+    <div class="row ua">
+      <dt>User-Agent</dt>
+      <dd id="ua">—</dd>
+    </div>
+  </dl>
+
+  <p class="note" id="note"></p>
+</main>
+
+<script>
+(function () {
+  var INFO = {
+    Blink: ['Chromium 内核', '#1a73e8', '#e8f0fe'],
+    Gecko: ['Firefox 内核', '#d9480f', '#fff1e6'],
+    WebKit: ['Safari 内核', '#0b7285', '#e3fafc'],
+    Trident: ['IE 内核', '#0b5cad', '#e7f1fb'],
+    EdgeHTML: ['旧版 Edge 内核', '#0f766e', '#e6fffa'],
+    Presto: ['旧版 Opera 内核', '#c2255c', '#fff0f6'],
+    KHTML: ['Konqueror 内核', '#475467', '#f2f4f7'],
+    '未知': ['无法确定', '#475467', '#f2f4f7']
+  };
+
+  function detectEngine(ua, env) {
+    var isIOS = /iPhone|iPad|iPod/.test(ua) ||
+      (env.platform === 'MacIntel' && env.touch > 1);
+
+    if (isIOS) return 'WebKit';
+    if (env.documentMode || /Trident\/|MSIE /.test(ua)) return 'Trident';
+    if (/Edge\//.test(ua)) return 'EdgeHTML';
+    if (/Presto\//.test(ua) || (/Opera\//.test(ua) && !/Chrome\/|OPR\//.test(ua))) return 'Presto';
+    if (/Firefox\//.test(ua) || env.buildID) return 'Gecko';
+    if (/Chrome\/|Chromium\/|EdgA?\//.test(ua) || /OPR\/|SamsungBrowser\//.test(ua) || env.uaData || env.chrome) return 'Blink';
+    if (/AppleWebKit\//.test(ua)) return 'WebKit';
+    if (/KHTML\//.test(ua)) return 'KHTML';
+    return '未知';
+  }
+
+  function detectEngineVersion(engine, ua) {
+    var m;
+    if (engine === 'Blink') {
+      m = ua.match(/(?:Chrome|Chromium|CriOS)\/([\d.]+)/);
+      return m ? 'Chromium ' + m[1] : '';
+    }
+    if (engine === 'Gecko') {
+      m = ua.match(/Firefox\/([\d.]+)/);
+      return m ? 'Gecko ' + m[1] : '';
+    }
+    if (engine === 'WebKit') {
+      m = ua.match(/AppleWebKit\/([\d.]+)/);
+      return m ? 'WebKit ' + m[1] : '';
+    }
+    if (engine === 'Trident') {
+      m = ua.match(/Trident\/([\d.]+)/);
+      return m ? 'Trident ' + m[1] : '';
+    }
+    if (engine === 'EdgeHTML') {
+      m = ua.match(/Edge\/([\d.]+)/);
+      return m ? 'EdgeHTML ' + m[1] : '';
+    }
+    if (engine === 'Presto') {
+      m = ua.match(/Presto\/([\d.]+)/);
+      return m ? 'Presto ' + m[1] : '';
+    }
+    if (engine === 'KHTML') {
+      m = ua.match(/KHTML\/([\d.]+)/);
+      return m ? 'KHTML ' + m[1] : '';
+    }
+    return '';
+  }
+
+  function detectOS(ua, env, isIOS) {
+    var m;
+    if (isIOS) {
+      var pad = /iPad/.test(ua) || (env.platform === 'MacIntel' && env.touch > 1);
+      m = ua.match(/OS (\d+)[._](\d+)(?:[._](\d+))?/);
+      var ios = m ? m[1] + '.' + m[2] + (m[3] ? '.' + m[3] : '') : '';
+      return (pad ? 'iPadOS' : 'iOS') + (ios ? ' ' + ios : '');
+    }
+    if (/Windows Phone/.test(ua)) return 'Windows Phone';
+    if (/HarmonyOS|OpenHarmony/i.test(ua)) return 'HarmonyOS';
+    if (/CrOS/.test(ua)) {
+      m = ua.match(/CrOS\s+\S+\s+([\d.]+)/);
+      return m ? 'ChromeOS ' + m[1] : 'ChromeOS';
+    }
+    if (/Windows NT 10\.0/.test(ua)) {
+      if (env.uaPlatform === 'Windows' && env.platformVersion) {
+        var win = parseInt(env.platformVersion, 10);
+        if (!isNaN(win)) {
+          if (win >= 13) return 'Windows 11';
+          if (win >= 1) return 'Windows 10';
+        }
+      }
+      return 'Windows 10 / 11';
+    }
+    if (/Windows NT 6\.3/.test(ua)) return 'Windows 8.1';
+    if (/Windows NT 6\.2/.test(ua)) return 'Windows 8';
+    if (/Windows NT 6\.1/.test(ua)) return 'Windows 7';
+    if (/Windows/.test(ua)) return 'Windows';
+    if (/Android/.test(ua)) {
+      var android = '';
+      if (env.uaPlatform === 'Android' && env.platformVersion) {
+        android = String(env.platformVersion).split('.')[0];
+      }
+      if (!android) {
+        m = ua.match(/Android[ \/]([\d.]+)/);
+        android = m ? m[1] : '';
+      }
+      return android ? 'Android ' + android : 'Android';
+    }
+    if (/Mac OS X/.test(ua)) {
+      if (env.uaPlatform === 'macOS' && env.platformVersion) {
+        var parts = String(env.platformVersion).split('.');
+        if (parts.length >= 2) return 'macOS ' + parts[0] + '.' + parts[1];
+      }
+      return 'macOS';
+    }
+    if (/Linux/.test(ua)) return 'Linux';
+    return '未知系统';
+  }
+
+  var ua = navigator.userAgent || '';
+  var uaData = navigator.userAgentData;
+  var env = {
+    platform: navigator.platform || '',
+    touch: navigator.maxTouchPoints || 0,
+    buildID: typeof navigator.buildID === 'string' && navigator.buildID.length > 0,
+    uaData: !!uaData,
+    chrome: typeof window.chrome === 'object' && window.chrome !== null,
+    documentMode: typeof document.documentMode === 'number' ? document.documentMode : 0,
+    uaPlatform: (uaData && uaData.platform) || '',
+    platformVersion: (uaData && uaData.platformVersion) || ''
+  };
+
+  var isIOS = /iPhone|iPad|iPod/.test(ua) || (env.platform === 'MacIntel' && env.touch > 1);
+  var engine = detectEngine(ua, env);
+  var info = INFO[engine] || INFO['未知'];
+  var engineVersion = detectEngineVersion(engine, ua);
+  var os = detectOS(ua, env, isIOS);
+  var card = document.getElementById('card');
+
+  card.style.setProperty('--c', info[1]);
+  card.style.setProperty('--soft', info[2]);
+
+  document.getElementById('engine').textContent = engine;
+  document.getElementById('alias').textContent = info[0];
+  document.getElementById('engineVersion').textContent = engineVersion || '—';
+  document.getElementById('os').textContent = os;
+  document.getElementById('ua').textContent = ua || '—';
+
+  if (isIOS) {
+    document.getElementById('note').textContent = '提示：iOS / iPadOS 上的所有浏览器都必须使用 WebKit，即使 UA 中写着 Chrome 或 Firefox，实际内核仍是 WebKit。';
+  }
+})();
+</script>
+</body>
+</html>
